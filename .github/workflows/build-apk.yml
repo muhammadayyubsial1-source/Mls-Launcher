@@ -7,6 +7,13 @@ on:
     branches: ["main", "master"]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -28,6 +35,7 @@ jobs:
         run: |
           set -e
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          mkdir -p "$SDK_ROOT"
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "sdk.dir=$SDK_ROOT" > local.properties
@@ -47,21 +55,34 @@ jobs:
           echo "Using sdkmanager: $SDKMANAGER"
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
 
-          # Install exact packages matching compileSdk release(37) minorApiLevel = 0
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools"
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-37.0" || \
-            "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=1 "platforms;android-37.0" || \
-            "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=2 "platforms;android-37.0" || \
-            "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=3 "platforms;android-37.0" || \
-            "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-37" || true
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" || true
 
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "build-tools;37.0.0" || \
-            "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=1 "build-tools;37.0.0" || \
-            "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=2 "build-tools;37.0.0" || \
-            "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=3 "build-tools;37.0.0" || \
-            "$SDKMANAGER" --sdk_root="$SDK_ROOT" "build-tools;36.0.0" || true
+          install_pkg() {
+            local pkg="$1"
+            for ch in "" "--channel=1" "--channel=2" "--channel=3"; do
+              echo "Trying $pkg $ch ..."
+              if [ -z "$ch" ]; then
+                "$SDKMANAGER" --sdk_root="$SDK_ROOT" "$pkg" && return 0
+              else
+                "$SDKMANAGER" --sdk_root="$SDK_ROOT" "$ch" "$pkg" && return 0
+              fi
+            done
+            return 1
+          }
 
-          # Bridge android-37 <-> android-37.0 directory naming difference on Ubuntu runners
+          install_pkg "platforms;android-37.0" || install_pkg "platforms;android-37" || {
+            echo "ERROR: Failed to install Android 37 SDK platform."
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" --list | grep -E "platforms;android-3[567]" || true
+            exit 1
+          }
+
+          install_pkg "build-tools;37.0.0" || install_pkg "build-tools;36.0.0" || {
+            echo "ERROR: Failed to install Android 37/36 build-tools."
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" --list | grep -E "build-tools;3[567]" || true
+            exit 1
+          }
+
+          # Bridge android-37 <-> android-37.0 directory naming difference
           if [ -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -e "$SDK_ROOT/platforms/android-37" ]; then
             ln -s "$SDK_ROOT/platforms/android-37.0" "$SDK_ROOT/platforms/android-37"
           elif [ -d "$SDK_ROOT/platforms/android-37" ] && [ ! -e "$SDK_ROOT/platforms/android-37.0" ]; then
@@ -73,7 +94,7 @@ jobs:
           echo "=== Installed Build Tools ==="
           ls -la "$SDK_ROOT/build-tools" || true
 
-      - name: Ensure debug keystore exists
+      - name: Ensure debug keystore & google-services presence
         shell: bash
         run: |
           set -e
@@ -86,6 +107,11 @@ jobs:
               -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
           ls -lh debug.keystore
+          if [ -f app/google-services.json ]; then
+            echo "google-services.json found."
+          else
+            echo "WARNING: app/google-services.json not found — plugin passthrough enabled."
+          fi
 
       - name: Build Debug APK
         shell: bash
@@ -115,7 +141,7 @@ jobs:
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "No build-apk.log generated; check earlier step logs." >> "$GITHUB_STEP_SUMMARY"
+            echo "Build failed before Gradle started — check earlier step logs." >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Upload failure log artifact
@@ -127,6 +153,7 @@ jobs:
           retention-days: 14
 
       - name: Upload Debug APK Artifact
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: MLS-Launcher-debug-apk
