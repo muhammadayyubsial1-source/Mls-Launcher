@@ -117,6 +117,7 @@ import com.example.ui.components.liquidGlassSurface
 import com.example.ui.components.waterSpringPress
 import com.example.ui.controlcenter.ControlCenterOverlay
 import com.example.ui.folder.ExpandedFolderOverlay
+import com.example.ui.notifications.NotificationCenterOverlay
 import com.example.ui.spotlight.SpotlightOverlay
 import com.example.ui.theme.BodyFontFamily
 import com.example.ui.theme.DisplayFontFamily
@@ -165,6 +166,9 @@ fun MLSLauncherRoot(viewModel: LauncherViewModel) {
     val usageSnapshot by viewModel.predictionEngine.usageSnapshot.collectAsStateWithLifecycle()
     val usageFreq = remember(usageSnapshot) { usageSnapshot.mapValues { it.value.launchCount } }
     val liveNotifCount by com.example.system.MlsNotificationListenerService.unreadCount.collectAsStateWithLifecycle()
+    val liveNotifications by com.example.system.MlsNotificationListenerService.notifications.collectAsStateWithLifecycle()
+    val isNotifListenerConnected by com.example.system.MlsNotificationListenerService.isConnected.collectAsStateWithLifecycle()
+    val promoFilteredCount by com.example.system.MlsNotificationListenerService.promoFilteredCount.collectAsStateWithLifecycle()
     val splashVisible by viewModel.splashVisible.collectAsStateWithLifecycle()
 
     val springConfig = remember(settings.springStiffness, settings.springDamping) {
@@ -190,6 +194,7 @@ fun MLSLauncherRoot(viewModel: LauncherViewModel) {
     }
 
     val shouldBlurBackdrop = overlay is ActiveOverlay.ControlCenter ||
+        overlay is ActiveOverlay.NotificationCenter ||
         overlay is ActiveOverlay.OpenFolder ||
         overlay is ActiveOverlay.OpenCategory ||
         overlay is ActiveOverlay.Spotlight ||
@@ -296,13 +301,14 @@ fun MLSLauncherRoot(viewModel: LauncherViewModel) {
                         },
                         onVerticalDrag = { _, dragAmount ->
                             totalDrag += dragAmount
-                            if (totalDrag > 90f && overlay == ActiveOverlay.None) {
+                            if (totalDrag > 78f && overlay == ActiveOverlay.None) {
                                 totalDrag = 0f
-                                viewModel.haptics.controlCenterDetent(view)
                                 if (startedOnRight) {
+                                    viewModel.haptics.controlCenterDetent(view)
                                     viewModel.setOverlay(ActiveOverlay.ControlCenter)
                                 } else {
-                                    viewModel.setOverlay(ActiveOverlay.Spotlight)
+                                    viewModel.haptics.shadePullDetent(0.85f, view)
+                                    viewModel.setOverlay(ActiveOverlay.NotificationCenter)
                                 }
                             } else if (totalDrag < -110f && overlay == ActiveOverlay.None && pagerState.currentPage < 2) {
                                 totalDrag = 0f
@@ -331,6 +337,10 @@ fun MLSLauncherRoot(viewModel: LauncherViewModel) {
                 onIslandTap = {
                     viewModel.haptics.springPop(view)
                     viewModel.toggleIslandExpanded()
+                },
+                onClockTap = {
+                    viewModel.haptics.shadePullDetent(0.8f, view)
+                    viewModel.setOverlay(ActiveOverlay.NotificationCenter)
                 },
                 onControlCenterTap = {
                     viewModel.haptics.controlCenterDetent(view)
@@ -540,6 +550,34 @@ fun MLSLauncherRoot(viewModel: LauncherViewModel) {
             onOpenApp = { viewModel.openApp(it) }
         )
 
+        // iOS 27 Liquid Glass Notification Center / Cover Sheet (top-left pull-down!)
+        NotificationCenterOverlay(
+            visible = overlay is ActiveOverlay.NotificationCenter,
+            settings = settings,
+            telemetry = telemetry,
+            springConfig = springConfig,
+            haptics = viewModel.haptics,
+            notifications = liveNotifications,
+            isListenerConnected = isNotifListenerConnected,
+            promoFilteredCount = promoFilteredCount,
+            reminders = reminders,
+            timerRunning = timerRunning,
+            timerRemaining = timerRemaining,
+            onDismiss = { viewModel.closeOverlay() },
+            onToggleTorch = viewModel::toggleTorch,
+            onOpenCamera = {
+                val opened = runCatching {
+                    val camIntent = android.content.Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(camIntent)
+                    true
+                }.getOrDefault(false)
+                if (!opened) viewModel.openApp(AppId.CAMERA)
+            },
+            onOpenSpotlight = { viewModel.setOverlay(ActiveOverlay.Spotlight) },
+            onOpenApp = { viewModel.openApp(it) }
+        )
+
         // Expanded Folder Overlay (exact Photo 4 "Utilities" match!)
         val folderOverlay = when (val ov = overlay) {
             is ActiveOverlay.OpenFolder -> ov.folder
@@ -740,6 +778,7 @@ private fun LauncherStatusBar(
     jiggleMode: Boolean,
     springConfig: WaterSpringConfig,
     onIslandTap: () -> Unit,
+    onClockTap: () -> Unit,
     onControlCenterTap: () -> Unit,
     onDoneJiggle: () -> Unit
 ) {
@@ -767,7 +806,17 @@ private fun LauncherStatusBar(
             fontWeight = FontWeight.SemiBold,
             fontSize = 15.sp,
             color = Color.White,
-            modifier = Modifier.width(56.dp)
+            modifier = Modifier
+                .clip(CircleShape)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onClockTap
+                )
+                .padding(horizontal = 6.dp, vertical = 4.dp)
+                .width(50.dp)
+                .testTag("status_notification_center_trigger")
+                .semantics { contentDescription = "Open Notification Center" }
         )
 
         // Dynamic Island Glass Pill

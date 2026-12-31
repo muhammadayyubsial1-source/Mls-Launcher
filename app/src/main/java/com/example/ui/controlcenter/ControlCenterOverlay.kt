@@ -2,6 +2,7 @@ package com.example.ui.controlcenter
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -72,7 +73,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -170,7 +173,8 @@ fun ControlCenterOverlay(
         exit = fadeOut() + scaleOut(targetScale = 1.04f, animationSpec = springConfig.sheetFloatSpec())
     ) {
         val scrollState = rememberScrollState()
-        val ccDismissDrag = remember { mutableFloatStateOf(0f) }
+        val ccDismissDrag = remember { Animatable(0f) }
+        val scope = rememberCoroutineScope()
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -184,8 +188,12 @@ fun ControlCenterOverlay(
                     )
                 )
                 .graphicsLayer {
-                    translationY = ccDismissDrag.floatValue * 0.55f
-                    alpha = (1f - (kotlin.math.abs(ccDismissDrag.floatValue) / 700f)).coerceIn(0.65f, 1f)
+                    val y = ccDismissDrag.value
+                    translationY = y * 0.62f
+                    val stretch = (1f - (kotlin.math.abs(y) / 1400f).coerceIn(0f, 0.12f))
+                    scaleX = stretch
+                    scaleY = stretch + (y.coerceAtLeast(0f) / 6000f)
+                    alpha = (1f - (kotlin.math.abs(y) / 720f)).coerceIn(0.65f, 1f)
                 }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -206,18 +214,35 @@ fun ControlCenterOverlay(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .pointerInput(Unit) {
+                        .pointerInput(springConfig) {
+                            var crossed = false
                             detectVerticalDragGestures(
+                                onDragStart = { crossed = false },
                                 onDragEnd = {
-                                    if (ccDismissDrag.floatValue < -80f || ccDismissDrag.floatValue > 110f) {
+                                    if (ccDismissDrag.value < -80f || ccDismissDrag.value > 110f) {
                                         haptics.controlCenterDetent(view)
                                         onDismiss()
+                                    } else {
+                                        haptics.tapTick(view)
+                                        scope.launch {
+                                            ccDismissDrag.animateTo(0f, springConfig.sheetFloatSpec())
+                                        }
                                     }
-                                    ccDismissDrag.floatValue = 0f
                                 },
-                                onDragCancel = { ccDismissDrag.floatValue = 0f },
+                                onDragCancel = {
+                                    scope.launch {
+                                        ccDismissDrag.animateTo(0f, springConfig.sheetFloatSpec())
+                                    }
+                                },
                                 onVerticalDrag = { _, dragAmount ->
-                                    ccDismissDrag.floatValue = (ccDismissDrag.floatValue + dragAmount).coerceIn(-240f, 220f)
+                                    val next = (ccDismissDrag.value + dragAmount).coerceIn(-260f, 240f)
+                                    if ((next < -80f || next > 110f) && !crossed) {
+                                        crossed = true
+                                        haptics.shadePullDetent(0.85f, view)
+                                    } else if (next >= -80f && next <= 110f) {
+                                        crossed = false
+                                    }
+                                    scope.launch { ccDismissDrag.snapTo(next) }
                                 }
                             )
                         },

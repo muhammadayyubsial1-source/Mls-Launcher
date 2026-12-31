@@ -2,6 +2,7 @@ package com.example.ui.folder
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -27,8 +28,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,7 +86,8 @@ fun ExpandedFolderOverlay(
         val currentFolder = folder ?: return@AnimatedVisibility
         val pages = remember(currentFolder.apps) { currentFolder.apps.chunked(9) }
         val pagerState = rememberPagerState(pageCount = { pages.size.coerceAtLeast(1) })
-        val dragOffsetY = remember { mutableFloatStateOf(0f) }
+        val dragOffsetY = remember { Animatable(0f) }
+        val scope = rememberCoroutineScope()
 
         Box(
             modifier = Modifier
@@ -98,19 +101,35 @@ fun ExpandedFolderOverlay(
                         )
                     )
                 )
-                .pointerInput(currentFolder.id) {
+                .pointerInput(currentFolder.id, springConfig) {
+                    var tickedThreshold = false
                     detectVerticalDragGestures(
+                        onDragStart = { tickedThreshold = false },
                         onDragEnd = {
-                            if (dragOffsetY.floatValue > 130f) {
+                            if (dragOffsetY.value > 130f) {
                                 haptics.folderClose(view)
                                 onDismiss()
+                            } else {
+                                haptics.tapTick(view)
+                                scope.launch {
+                                    dragOffsetY.animateTo(0f, animationSpec = springConfig.sheetFloatSpec())
+                                }
                             }
-                            dragOffsetY.floatValue = 0f
                         },
-                        onDragCancel = { dragOffsetY.floatValue = 0f },
+                        onDragCancel = {
+                            scope.launch {
+                                dragOffsetY.animateTo(0f, animationSpec = springConfig.sheetFloatSpec())
+                            }
+                        },
                         onVerticalDrag = { _, dragAmount ->
-                            val next = dragOffsetY.floatValue + dragAmount
-                            dragOffsetY.floatValue = next.coerceIn(-40f, 340f)
+                            val next = (dragOffsetY.value + dragAmount).coerceIn(-60f, 360f)
+                            if (next > 130f && !tickedThreshold) {
+                                tickedThreshold = true
+                                haptics.shadePullDetent(0.8f, view)
+                            } else if (next <= 130f) {
+                                tickedThreshold = false
+                            }
+                            scope.launch { dragOffsetY.snapTo(next) }
                         }
                     )
                 }
@@ -129,10 +148,11 @@ fun ExpandedFolderOverlay(
                     .fillMaxWidth()
                     .padding(horizontal = 36.dp)
                     .graphicsLayer {
-                        translationY = dragOffsetY.floatValue * 0.65f
-                        val shrink = (1f - (dragOffsetY.floatValue / 1400f).coerceIn(0f, 0.14f))
+                        val y = dragOffsetY.value
+                        translationY = y * 0.72f
+                        val shrink = (1f - (kotlin.math.abs(y) / 1200f).coerceIn(0f, 0.16f))
                         scaleX = shrink
-                        scaleY = shrink
+                        scaleY = shrink + (y.coerceAtLeast(0f) / 4800f)
                     }
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },

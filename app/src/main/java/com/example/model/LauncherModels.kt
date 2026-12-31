@@ -118,6 +118,7 @@ enum class ControlTabDestination(val label: String) {
 sealed interface ActiveOverlay {
     data object None : ActiveOverlay
     data object ControlCenter : ActiveOverlay
+    data object NotificationCenter : ActiveOverlay
     data object Spotlight : ActiveOverlay
     data class OpenFolder(val folder: FolderData) : ActiveOverlay
     data class OpenCategory(val category: AppCategory, val apps: List<AppId>) : ActiveOverlay

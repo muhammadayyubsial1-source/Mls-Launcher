@@ -16,8 +16,8 @@ enum class SpringPreset(
     LIQUID_GLASS(
         displayName = "Liquid Glass",
         description = "Balanced fluid bounce with silky overshoot",
-        stiffness = 380f,
-        dampingRatio = 0.72f
+        stiffness = 340f,
+        dampingRatio = 0.58f
     ),
     SNAPPY_PRO(
         displayName = "Snappy Pro",
