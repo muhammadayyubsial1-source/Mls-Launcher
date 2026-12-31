@@ -83,6 +83,7 @@ fun SettingsScreen(
     onUpdateSettings: (LauncherSettings) -> Unit,
     onOpenEngine: () -> Unit,
     onOpenMorphLab: () -> Unit,
+    onOpenWidgetGallery: () -> Unit,
     onReplayIntro: () -> Unit,
     onClearUsageData: () -> Unit,
     onClose: () -> Unit
@@ -213,6 +214,44 @@ fun SettingsScreen(
                             Icons.Rounded.Vibration,
                             contentDescription = "Open 3D Morph Lab",
                             tint = SystemGreen,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                // Add / Customize Home Screen Widgets card
+                SettingsCard(settings) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                haptics.springPop(view)
+                                onOpenWidgetGallery()
+                            }
+                            .padding(vertical = 4.dp)
+                            .testTag("open_widget_gallery_card"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "+ Add / Customize Widgets",
+                                fontFamily = DisplayFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.5.sp,
+                                color = Color.White
+                            )
+                            Text(
+                                text = "Left: ${settings.topLeftWidget.label} · Right: ${settings.topRightWidget.label}",
+                                fontFamily = BodyFontFamily,
+                                fontSize = 12.sp,
+                                color = SystemCyan
+                            )
+                        }
+                        Icon(
+                            Icons.Rounded.CheckCircle,
+                            contentDescription = "Add Widget",
+                            tint = SystemCyan,
                             modifier = Modifier.size(20.dp)
                         )
                     }

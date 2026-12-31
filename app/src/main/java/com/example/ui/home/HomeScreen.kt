@@ -92,6 +92,7 @@ import com.example.model.AppId
 import com.example.model.ControlTabDestination
 import com.example.model.FolderData
 import com.example.model.HomeGridItem
+import com.example.model.HomeWidgetType
 import com.example.ui.apps.CompassAppScreen
 import com.example.ui.apps.CopilotChatScreen
 import com.example.ui.apps.FocusTimerScreen
@@ -107,12 +108,17 @@ import com.example.ui.apps.TvRemoteScreen
 import com.example.ui.apps.WeatherDetailScreen
 import com.example.model.PerformanceMode
 import com.example.ui.components.ActivityRingsWidgetCard
+import com.example.ui.components.BatteryStatusWidgetCard
 import com.example.ui.components.CreatorSplashOverlay
+import com.example.ui.components.DigitalClockWidgetCard
 import com.example.ui.components.FloatingGlassTabBar
+import com.example.ui.components.FocusNoteWidgetCard
 import com.example.ui.components.FolderMiniPreviewIcon
 import com.example.ui.components.LocationMapWidgetCard
+import com.example.ui.components.MorphShortcutWidgetCard
 import com.example.ui.components.SquircleAppIcon
 import com.example.ui.components.WeatherWidgetCard
+import com.example.ui.components.WidgetGallerySheet
 import com.example.ui.components.liquidGlassSurface
 import com.example.ui.components.waterSpringPress
 import com.example.ui.controlcenter.ControlCenterOverlay
@@ -195,6 +201,7 @@ fun MLSLauncherRoot(viewModel: LauncherViewModel) {
 
     val shouldBlurBackdrop = overlay is ActiveOverlay.ControlCenter ||
         overlay is ActiveOverlay.NotificationCenter ||
+        overlay is ActiveOverlay.WidgetGallery ||
         overlay is ActiveOverlay.OpenFolder ||
         overlay is ActiveOverlay.OpenCategory ||
         overlay is ActiveOverlay.Spotlight ||
@@ -349,6 +356,11 @@ fun MLSLauncherRoot(viewModel: LauncherViewModel) {
                 onDoneJiggle = {
                     viewModel.haptics.toggleOff(view)
                     viewModel.setJiggleMode(false)
+                },
+                onAddWidgetTap = {
+                    viewModel.haptics.springPop(view)
+                    viewModel.setJiggleMode(false)
+                    viewModel.setOverlay(ActiveOverlay.WidgetGallery)
                 }
             )
 
@@ -360,6 +372,10 @@ fun MLSLauncherRoot(viewModel: LauncherViewModel) {
                 when (page) {
                     0 -> HomePagePrimary(
                         settings = settings,
+                        clockText = clockText,
+                        batteryPercent = telemetry.batteryPercent,
+                        isCharging = telemetry.isCharging,
+                        topNoteTitle = notes.firstOrNull()?.title ?: "Quick Note",
                         springConfig = springConfig,
                         jiggleMode = jiggleMode,
                         onOpenApp = { id ->
@@ -593,6 +609,23 @@ fun MLSLauncherRoot(viewModel: LauncherViewModel) {
             onOpenApp = { viewModel.openApp(it) }
         )
 
+        // iOS 27 Liquid Glass "Add Widget" Gallery Sheet
+        WidgetGallerySheet(
+            visible = overlay is ActiveOverlay.WidgetGallery,
+            settings = settings,
+            springConfig = springConfig,
+            haptics = viewModel.haptics,
+            onSelectWidget = { slot, widget ->
+                val updated = if (slot == 0) {
+                    settings.copy(topLeftWidget = widget)
+                } else {
+                    settings.copy(topRightWidget = widget)
+                }
+                viewModel.updateSettings(updated)
+            },
+            onDismiss = { viewModel.closeOverlay() }
+        )
+
         // Spotlight Overlay with streaming Gemini Flash-Lite quick answers + ML intent ranking
         SpotlightOverlay(
             visible = overlay is ActiveOverlay.Spotlight,
@@ -648,6 +681,7 @@ fun MLSLauncherRoot(viewModel: LauncherViewModel) {
                         onUpdateSettings = viewModel::updateSettings,
                         onOpenEngine = { viewModel.openApp(AppId.SYSTEM_ENGINE) },
                         onOpenMorphLab = { viewModel.openApp(AppId.MORPH_LAB) },
+                        onOpenWidgetGallery = { viewModel.setOverlay(ActiveOverlay.WidgetGallery) },
                         onReplayIntro = viewModel::replayCreatorSplash,
                         onClearUsageData = viewModel::clearUsageHistory,
                         onClose = viewModel::closeOverlay
@@ -780,7 +814,8 @@ private fun LauncherStatusBar(
     onIslandTap: () -> Unit,
     onClockTap: () -> Unit,
     onControlCenterTap: () -> Unit,
-    onDoneJiggle: () -> Unit
+    onDoneJiggle: () -> Unit,
+    onAddWidgetTap: () -> Unit
 ) {
     val islandWidth by animateDpAsState(
         targetValue = if (islandExpanded) 230.dp else if (timerRunning || isPlayingMusic) 136.dp else 108.dp,
@@ -800,24 +835,37 @@ private fun LauncherStatusBar(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = clockText,
-            fontFamily = DisplayFontFamily,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 15.sp,
-            color = Color.White,
-            modifier = Modifier
-                .clip(CircleShape)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onClockTap
-                )
-                .padding(horizontal = 6.dp, vertical = 4.dp)
-                .width(50.dp)
-                .testTag("status_notification_center_trigger")
-                .semantics { contentDescription = "Open Notification Center" }
-        )
+        if (jiggleMode) {
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.88f))
+                    .clickable(onClick = onAddWidgetTap)
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .testTag("jiggle_add_widget_btn")
+            ) {
+                Text("+ Widget", fontFamily = BodyFontFamily, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = Color(0xFF101824))
+            }
+        } else {
+            Text(
+                text = clockText,
+                fontFamily = DisplayFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 15.sp,
+                color = Color.White,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onClockTap
+                    )
+                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                    .width(50.dp)
+                    .testTag("status_notification_center_trigger")
+                    .semantics { contentDescription = "Open Notification Center" }
+            )
+        }
 
         // Dynamic Island Glass Pill
         Box(
@@ -948,6 +996,10 @@ private fun LauncherStatusBar(
 @Composable
 private fun HomePagePrimary(
     settings: com.example.model.LauncherSettings,
+    clockText: String,
+    batteryPercent: Int,
+    isCharging: Boolean,
+    topNoteTitle: String,
     springConfig: WaterSpringConfig,
     jiggleMode: Boolean,
     onOpenApp: (AppId) -> Unit,
@@ -960,19 +1012,31 @@ private fun HomePagePrimary(
             .padding(horizontal = 18.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // Top 2-widget row exact match to Photo 2: Weather 2x2 + Find My Map 2x2!
+        // Customizable top 2-widget row (default: Weather + Find My Map)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            WeatherWidgetCard(
+            DynamicHomeWidget(
+                type = settings.topLeftWidget,
+                clockText = clockText,
+                batteryPercent = batteryPercent,
+                isCharging = isCharging,
+                focusName = settings.activeFocus.displayName,
+                topNoteTitle = topNoteTitle,
                 springConfig = springConfig,
-                onClick = { onOpenApp(AppId.WEATHER) },
+                onOpenApp = onOpenApp,
                 modifier = Modifier.weight(1f)
             )
-            LocationMapWidgetCard(
+            DynamicHomeWidget(
+                type = settings.topRightWidget,
+                clockText = clockText,
+                batteryPercent = batteryPercent,
+                isCharging = isCharging,
+                focusName = settings.activeFocus.displayName,
+                topNoteTitle = topNoteTitle,
                 springConfig = springConfig,
-                onClick = { onOpenApp(AppId.MAPS) },
+                onOpenApp = onOpenApp,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -1155,3 +1219,55 @@ private fun HomeGridCell(
         }
     }
 }
+
+@Composable
+private fun DynamicHomeWidget(
+    type: HomeWidgetType,
+    clockText: String,
+    batteryPercent: Int,
+    isCharging: Boolean,
+    focusName: String,
+    topNoteTitle: String,
+    springConfig: WaterSpringConfig,
+    onOpenApp: (AppId) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    when (type) {
+        HomeWidgetType.WEATHER -> WeatherWidgetCard(
+            springConfig = springConfig,
+            onClick = { onOpenApp(AppId.WEATHER) },
+            modifier = modifier
+        )
+        HomeWidgetType.FIND_MY -> LocationMapWidgetCard(
+            springConfig = springConfig,
+            onClick = { onOpenApp(AppId.MAPS) },
+            modifier = modifier
+        )
+        HomeWidgetType.BATTERY -> BatteryStatusWidgetCard(
+            batteryPercent = batteryPercent,
+            isCharging = isCharging,
+            springConfig = springConfig,
+            onClick = { onOpenApp(AppId.SYSTEM_ENGINE) },
+            modifier = modifier
+        )
+        HomeWidgetType.CLOCK -> DigitalClockWidgetCard(
+            clockText = clockText,
+            springConfig = springConfig,
+            onClick = { onOpenApp(AppId.CLOCK) },
+            modifier = modifier
+        )
+        HomeWidgetType.FOCUS_NOTES -> FocusNoteWidgetCard(
+            focusName = focusName,
+            topNoteTitle = topNoteTitle,
+            springConfig = springConfig,
+            onClick = { onOpenApp(AppId.NOTES) },
+            modifier = modifier
+        )
+        HomeWidgetType.MORPH_3D -> MorphShortcutWidgetCard(
+            springConfig = springConfig,
+            onClick = { onOpenApp(AppId.MORPH_LAB) },
+            modifier = modifier
+        )
+    }
+}
+

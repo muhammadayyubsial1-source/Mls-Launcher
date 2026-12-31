@@ -115,10 +115,20 @@ enum class ControlTabDestination(val label: String) {
     CONTROLS("Controls")
 }
 
+enum class HomeWidgetType(val label: String, val subtitle: String) {
+    WEATHER("Weather", "Forecast & H/L"),
+    FIND_MY("Find My", "Location map pin"),
+    BATTERY("Battery", "Live % & charge ring"),
+    CLOCK("Clock", "Time & date glass card"),
+    FOCUS_NOTES("Focus & Note", "Focus status & top note"),
+    MORPH_3D("3D Lab", "Offline liquid morph orb")
+}
+
 sealed interface ActiveOverlay {
     data object None : ActiveOverlay
     data object ControlCenter : ActiveOverlay
     data object NotificationCenter : ActiveOverlay
+    data object WidgetGallery : ActiveOverlay
     data object Spotlight : ActiveOverlay
     data class OpenFolder(val folder: FolderData) : ActiveOverlay
     data class OpenCategory(val category: AppCategory, val apps: List<AppId>) : ActiveOverlay
@@ -178,7 +188,9 @@ data class LauncherSettings(
     val privacyDisableUsageTracking: Boolean = false,
     val privacyLocalOnlyMode: Boolean = false,
     val privacyGyroEnabled: Boolean = false,
-    val showCreatorSplash: Boolean = true
+    val showCreatorSplash: Boolean = true,
+    val topLeftWidget: HomeWidgetType = HomeWidgetType.WEATHER,
+    val topRightWidget: HomeWidgetType = HomeWidgetType.FIND_MY
 )
 
 object AppCatalog {

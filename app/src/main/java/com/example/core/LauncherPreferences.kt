@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.FocusMode
+import com.example.model.HomeWidgetType
 import com.example.model.LauncherSettings
 import com.example.model.PerformanceMode
 import com.example.model.WallpaperPreset
@@ -57,6 +58,8 @@ class LauncherPreferences(private val context: Context) {
         val PRIVACY_LOCAL_ONLY = booleanPreferencesKey("privacy_local_only")
         val PRIVACY_GYRO = booleanPreferencesKey("privacy_gyro")
         val SHOW_CREATOR_SPLASH = booleanPreferencesKey("show_creator_splash")
+        val TOP_LEFT_WIDGET = stringPreferencesKey("top_left_widget")
+        val TOP_RIGHT_WIDGET = stringPreferencesKey("top_right_widget")
     }
 
     val settingsFlow: Flow<LauncherSettings> = context.launcherDataStore.data.map { prefs ->
@@ -91,7 +94,9 @@ class LauncherPreferences(private val context: Context) {
             privacyDisableUsageTracking = prefs[Keys.PRIVACY_NO_USAGE] ?: false,
             privacyLocalOnlyMode = prefs[Keys.PRIVACY_LOCAL_ONLY] ?: false,
             privacyGyroEnabled = prefs[Keys.PRIVACY_GYRO] ?: false,
-            showCreatorSplash = prefs[Keys.SHOW_CREATOR_SPLASH] ?: true
+            showCreatorSplash = prefs[Keys.SHOW_CREATOR_SPLASH] ?: true,
+            topLeftWidget = HomeWidgetType.entries.find { it.name == prefs[Keys.TOP_LEFT_WIDGET] } ?: HomeWidgetType.WEATHER,
+            topRightWidget = HomeWidgetType.entries.find { it.name == prefs[Keys.TOP_RIGHT_WIDGET] } ?: HomeWidgetType.FIND_MY
         )
     }
 
@@ -121,6 +126,8 @@ class LauncherPreferences(private val context: Context) {
             prefs[Keys.PRIVACY_LOCAL_ONLY] = settings.privacyLocalOnlyMode
             prefs[Keys.PRIVACY_GYRO] = settings.privacyGyroEnabled
             prefs[Keys.SHOW_CREATOR_SPLASH] = settings.showCreatorSplash
+            prefs[Keys.TOP_LEFT_WIDGET] = settings.topLeftWidget.name
+            prefs[Keys.TOP_RIGHT_WIDGET] = settings.topRightWidget.name
         }
     }
 }

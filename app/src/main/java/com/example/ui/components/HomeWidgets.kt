@@ -520,3 +520,239 @@ private fun ActivityBarRow(
         }
     }
 }
+
+@Composable
+fun BatteryStatusWidgetCard(
+    batteryPercent: Int,
+    isCharging: Boolean,
+    springConfig: WaterSpringConfig,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = remember { SquircleShape(0.20f) }
+    val interaction = remember { MutableInteractionSource() }
+    val sweep by animateFloatAsState(
+        targetValue = (batteryPercent / 100f).coerceIn(0.06f, 1f) * 360f,
+        animationSpec = springConfig.sheetFloatSpec(),
+        label = "batteryWidgetRing"
+    )
+    val ringColor = when {
+        isCharging -> SystemGreen
+        batteryPercent <= 20 -> SystemRed
+        batteryPercent <= 35 -> SystemYellow
+        else -> SystemGreen
+    }
+
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .waterSpringPress(interaction, springConfig, 0.94f)
+                .clip(shape)
+                .background(Brush.verticalGradient(listOf(Color(0xD8111B24), Color(0xE80A1118))))
+                .border(0.8.dp, Color.White.copy(alpha = 0.24f), shape)
+                .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+                .testTag("widget_battery")
+                .padding(14.dp)
+        ) {
+            Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+                Box(modifier = Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val stroke = 7.dp.toPx()
+                        val r = size.minDimension / 2f - stroke / 2f
+                        drawCircle(color = ringColor.copy(alpha = 0.22f), radius = r, style = Stroke(stroke))
+                        drawArc(
+                            color = ringColor,
+                            startAngle = -90f,
+                            sweepAngle = sweep,
+                            useCenter = false,
+                            topLeft = Offset(center.x - r, center.y - r),
+                            size = Size(r * 2f, r * 2f),
+                            style = Stroke(stroke, cap = StrokeCap.Round)
+                        )
+                    }
+                    Text(
+                        text = "$batteryPercent%",
+                        fontFamily = MonoFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = Color.White
+                    )
+                }
+                Column {
+                    Text(
+                        text = if (isCharging) "Charging" else "Battery",
+                        fontFamily = DisplayFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp,
+                        color = Color.White
+                    )
+                    Text(
+                        text = if (isCharging) "Power Connected" else "Optimized",
+                        fontFamily = BodyFontFamily,
+                        fontSize = 11.5.sp,
+                        color = ringColor
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(5.dp))
+        Text("Battery", fontFamily = BodyFontFamily, fontWeight = FontWeight.Medium, fontSize = 11.5.sp, color = Color.White)
+    }
+}
+
+@Composable
+fun DigitalClockWidgetCard(
+    clockText: String,
+    springConfig: WaterSpringConfig,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = remember { SquircleShape(0.20f) }
+    val interaction = remember { MutableInteractionSource() }
+    val dateLabel = remember {
+        java.text.SimpleDateFormat("EEE, MMM d", java.util.Locale.getDefault()).format(java.util.Date())
+    }
+
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .waterSpringPress(interaction, springConfig, 0.94f)
+                .clip(shape)
+                .background(Brush.linearGradient(listOf(Color(0xFF1D2433), Color(0xFF0C1018))))
+                .border(0.8.dp, Color.White.copy(alpha = 0.28f), shape)
+                .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+                .testTag("widget_clock")
+                .padding(14.dp)
+        ) {
+            Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+                Text(
+                    text = dateLabel.uppercase(),
+                    fontFamily = BodyFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp,
+                    letterSpacing = 0.6.sp,
+                    color = SystemOrange
+                )
+                Text(
+                    text = clockText,
+                    fontFamily = DisplayFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 40.sp,
+                    letterSpacing = (-1.5).sp,
+                    color = Color.White
+                )
+                Text(
+                    text = "Local Time",
+                    fontFamily = BodyFontFamily,
+                    fontSize = 11.5.sp,
+                    color = Color.White.copy(alpha = 0.72f)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(5.dp))
+        Text("Clock", fontFamily = BodyFontFamily, fontWeight = FontWeight.Medium, fontSize = 11.5.sp, color = Color.White)
+    }
+}
+
+@Composable
+fun FocusNoteWidgetCard(
+    focusName: String,
+    topNoteTitle: String,
+    springConfig: WaterSpringConfig,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = remember { SquircleShape(0.20f) }
+    val interaction = remember { MutableInteractionSource() }
+
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .waterSpringPress(interaction, springConfig, 0.94f)
+                .clip(shape)
+                .background(Brush.verticalGradient(listOf(Color(0xFF4A3F9B), Color(0xFF231F54))))
+                .border(0.8.dp, Color.White.copy(alpha = 0.30f), shape)
+                .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+                .testTag("widget_focus_note")
+                .padding(14.dp)
+        ) {
+            Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+                Text(
+                    text = "FOCUS",
+                    fontFamily = BodyFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 10.5.sp,
+                    letterSpacing = 0.8.sp,
+                    color = Color(0xFFC4B5FD)
+                )
+                Text(
+                    text = focusName,
+                    fontFamily = DisplayFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    color = Color.White,
+                    maxLines = 1
+                )
+                Text(
+                    text = topNoteTitle,
+                    fontFamily = BodyFontFamily,
+                    fontSize = 11.5.sp,
+                    color = Color.White.copy(alpha = 0.82f),
+                    maxLines = 2
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(5.dp))
+        Text("Focus & Note", fontFamily = BodyFontFamily, fontWeight = FontWeight.Medium, fontSize = 11.5.sp, color = Color.White)
+    }
+}
+
+@Composable
+fun MorphShortcutWidgetCard(
+    springConfig: WaterSpringConfig,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = remember { SquircleShape(0.20f) }
+    val interaction = remember { MutableInteractionSource() }
+
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .waterSpringPress(interaction, springConfig, 0.94f)
+                .clip(shape)
+                .background(Brush.linearGradient(listOf(Color(0xFF0A1E38), Color(0xFF142A52))))
+                .border(0.9.dp, SystemCyan.copy(alpha = 0.52f), shape)
+                .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+                .testTag("widget_morph_3d")
+                .padding(14.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(64.dp)
+                    .clip(SquircleShape(0.28f))
+                    .background(Brush.radialGradient(listOf(Color.White, SystemCyan, Color(0xFF4F46E5))))
+            )
+            Text(
+                text = "3D Lab",
+                fontFamily = DisplayFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.5.sp,
+                color = Color.White,
+                modifier = Modifier.align(Alignment.BottomStart)
+            )
+        }
+        Spacer(modifier = Modifier.height(5.dp))
+        Text("3D Lab", fontFamily = BodyFontFamily, fontWeight = FontWeight.Medium, fontSize = 11.5.sp, color = Color.White)
+    }
+}
+
