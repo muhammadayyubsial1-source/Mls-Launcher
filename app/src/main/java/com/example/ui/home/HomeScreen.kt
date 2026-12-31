@@ -97,6 +97,7 @@ import com.example.ui.apps.CopilotChatScreen
 import com.example.ui.apps.FocusTimerScreen
 import com.example.ui.apps.GlassCalculatorScreen
 import com.example.ui.apps.MeasureLevelScreen
+import com.example.ui.apps.MorphLab3DScreen
 import com.example.ui.apps.NotesAppScreen
 import com.example.ui.apps.QuickAppInfoScreen
 import com.example.ui.apps.RemindersAppScreen
@@ -608,8 +609,15 @@ fun MLSLauncherRoot(viewModel: LauncherViewModel) {
                         haptics = viewModel.haptics,
                         onUpdateSettings = viewModel::updateSettings,
                         onOpenEngine = { viewModel.openApp(AppId.SYSTEM_ENGINE) },
+                        onOpenMorphLab = { viewModel.openApp(AppId.MORPH_LAB) },
                         onReplayIntro = viewModel::replayCreatorSplash,
                         onClearUsageData = viewModel::clearUsageHistory,
+                        onClose = viewModel::closeOverlay
+                    )
+                    AppId.MORPH_LAB -> MorphLab3DScreen(
+                        settings = settings,
+                        gyroState = gyroState,
+                        haptics = viewModel.haptics,
                         onClose = viewModel::closeOverlay
                     )
                     AppId.SYSTEM_ENGINE -> SystemEngineScreen(

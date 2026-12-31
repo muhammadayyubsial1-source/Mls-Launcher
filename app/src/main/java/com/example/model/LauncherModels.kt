@@ -39,7 +39,8 @@ enum class AppId {
     COPILOT,
     FOCUS_TIMER,
     REMOTE,
-    SYSTEM_ENGINE
+    SYSTEM_ENGINE,
+    MORPH_LAB
 }
 
 enum class AppCategory(val title: String) {
@@ -213,7 +214,8 @@ object AppCatalog {
         LauncherApp(AppId.COPILOT, "Copilot", 0, AppCategory.AI_TOOLS, "Gemini AI assistant"),
         LauncherApp(AppId.FOCUS_TIMER, "Focus", 0, AppCategory.SUGGESTIONS, "Deep work timer"),
         LauncherApp(AppId.REMOTE, "Remote", 0, AppCategory.ENTERTAINMENT, "Media remote"),
-        LauncherApp(AppId.SYSTEM_ENGINE, "OS Engine", 0, AppCategory.UTILITIES, "Daemons, ML, Physics & Cloud Sync")
+        LauncherApp(AppId.SYSTEM_ENGINE, "OS Engine", 0, AppCategory.UTILITIES, "Daemons, ML, Physics & Cloud Sync"),
+        LauncherApp(AppId.MORPH_LAB, "3D Lab", 0, AppCategory.AI_TOOLS, "Offline 3D morph shapes & haptics")
     ).associateBy { it.id }
 
     val utilitiesFolder = FolderData(

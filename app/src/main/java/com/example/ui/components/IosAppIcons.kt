@@ -176,6 +176,12 @@ fun SquircleAppIcon(
                     iconTint = Color(0xFF64D2FF),
                     iconScale = scale
                 )
+                AppId.MORPH_LAB -> SolidGradientIcon(
+                    colors = listOf(Color(0xFF00E5FF), Color(0xFF4F46E5)),
+                    icon = Icons.Rounded.AutoAwesome,
+                    iconTint = Color.White,
+                    iconScale = scale
+                )
                 AppId.CALENDAR -> LiveCalendarIcon(scale)
                 AppId.CLOCK -> LiveClockIcon(scale)
                 AppId.PHOTOS -> PhotosPinwheelIcon()

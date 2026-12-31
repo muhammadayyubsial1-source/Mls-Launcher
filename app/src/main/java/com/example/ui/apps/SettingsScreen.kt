@@ -82,6 +82,7 @@ fun SettingsScreen(
     haptics: HapticEngine,
     onUpdateSettings: (LauncherSettings) -> Unit,
     onOpenEngine: () -> Unit,
+    onOpenMorphLab: () -> Unit,
     onReplayIntro: () -> Unit,
     onClearUsageData: () -> Unit,
     onClose: () -> Unit
@@ -174,6 +175,44 @@ fun SettingsScreen(
                             Icons.Rounded.CheckCircle,
                             contentDescription = "Open OS Engine",
                             tint = SystemCyan,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                // Offline 3D Morphing Shapes & Spring-Coupled Haptic Lab entry card
+                SettingsCard(settings) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                haptics.springPop(view)
+                                onOpenMorphLab()
+                            }
+                            .padding(vertical = 4.dp)
+                            .testTag("open_morph_lab_card"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "3D Morph & Haptic Lab (Offline)",
+                                fontFamily = DisplayFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.5.sp,
+                                color = Color.White
+                            )
+                            Text(
+                                text = "Morphing 3D shapes · Real-time spring vibrations · Zero internet",
+                                fontFamily = BodyFontFamily,
+                                fontSize = 12.sp,
+                                color = SystemGreen
+                            )
+                        }
+                        Icon(
+                            Icons.Rounded.Vibration,
+                            contentDescription = "Open 3D Morph Lab",
+                            tint = SystemGreen,
                             modifier = Modifier.size(20.dp)
                         )
                     }
