@@ -1,0 +1,6 @@
+{
+  "name": "MLS Launcher",
+  "description": "Liquid glass home screen launcher with spring physics, haptic feedback, Control Center, expanded folders, App Library, and Gemini AI Copilot.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,92 @@
+{
+  "entities": {
+    "LauncherProfile": {
+      "title": "LauncherProfile",
+      "description": "Synced MLS Launcher visual glass, spring physics, and haptic configuration.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "wallpaperId": { "type": "string", "enum": ["titanium", "ocean", "obsidian", "pearl"] },
+        "darkGlassMode": { "type": "boolean" },
+        "glassOpacity": { "type": "number" },
+        "blurRadiusDp": { "type": "number" },
+        "specularShine": { "type": "number" },
+        "iconRoundness": { "type": "number" },
+        "showBadges": { "type": "boolean" },
+        "showLabels": { "type": "boolean" },
+        "springPreset": { "type": "string", "enum": ["LIQUID_GLASS", "SNAPPY_PRO", "ULTRA_FLUID", "VELVET"] },
+        "springStiffness": { "type": "number" },
+        "springDamping": { "type": "number" },
+        "hapticsEnabled": { "type": "boolean" },
+        "hapticIntensity": { "type": "string", "enum": ["LIGHT", "MEDIUM", "CRISP"] },
+        "activeFocus": { "type": "string", "enum": ["OFF", "PERSONAL", "DO_NOT_DISTURB", "WORK", "SLEEP"] },
+        "showFloatingTabBar": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "wallpaperId", "darkGlassMode", "glassOpacity", "blurRadiusDp", "specularShine", "iconRoundness", "showBadges", "showLabels", "springPreset", "springStiffness", "springDamping", "hapticsEnabled", "hapticIntensity", "activeFocus", "showFloatingTabBar", "createdAt", "updatedAt"]
+    },
+    "LauncherNote": {
+      "title": "LauncherNote",
+      "description": "User note synced from the MLS Launcher Notes app.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "body", "createdAt", "updatedAt"]
+    },
+    "LauncherReminder": {
+      "title": "LauncherReminder",
+      "description": "User task reminder synced from the MLS Launcher Reminders app.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "accentTag": { "type": "string", "enum": ["blue", "orange", "green", "red"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "completed", "accentTag", "createdAt", "updatedAt"]
+    },
+    "AppUsageStat": {
+      "title": "AppUsageStat",
+      "description": "On-device ML behavioral frequency-recency stats per app.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "appId": { "type": "string" },
+        "launchCount": { "type": "integer" },
+        "morningCount": { "type": "integer" },
+        "afternoonCount": { "type": "integer" },
+        "eveningCount": { "type": "integer" },
+        "nightCount": { "type": "integer" },
+        "lastLaunchMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "appId", "launchCount", "morningCount", "afternoonCount", "eveningCount", "nightCount", "lastLaunchMs", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profile/{docId}": {
+      "schema": { "$ref": "#/entities/LauncherProfile" },
+      "description": "Per-user launcher settings cloud backup."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/LauncherNote" },
+      "description": "Per-user synced notes."
+    },
+    "/users/{userId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/LauncherReminder" },
+      "description": "Per-user synced reminders."
+    },
+    "/users/{userId}/appUsage/{appKey}": {
+      "schema": { "$ref": "#/entities/AppUsageStat" },
+      "description": "Per-user app launch telemetry for context-aware predictions."
+    }
+  }
+}

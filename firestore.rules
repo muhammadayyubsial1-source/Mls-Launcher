@@ -1,0 +1,143 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.wallpaperId in ['titanium', 'ocean', 'obsidian', 'pearl'] &&
+        data.darkGlassMode is bool &&
+        data.glassOpacity is number && data.glassOpacity >= 0.08 && data.glassOpacity <= 0.70 &&
+        data.blurRadiusDp is number && data.blurRadiusDp >= 0 && data.blurRadiusDp <= 60 &&
+        data.specularShine is number && data.specularShine >= 0.0 && data.specularShine <= 1.0 &&
+        data.iconRoundness is number && data.iconRoundness >= 0.10 && data.iconRoundness <= 0.45 &&
+        data.showBadges is bool &&
+        data.showLabels is bool &&
+        data.springPreset in ['LIQUID_GLASS', 'SNAPPY_PRO', 'ULTRA_FLUID', 'VELVET'] &&
+        data.springStiffness is number && data.springStiffness >= 140 && data.springStiffness <= 1000 &&
+        data.springDamping is number && data.springDamping >= 0.35 && data.springDamping <= 1.0 &&
+        data.hapticsEnabled is bool &&
+        data.hapticIntensity in ['LIGHT', 'MEDIUM', 'CRISP'] &&
+        data.activeFocus in ['OFF', 'PERSONAL', 'DO_NOT_DISTURB', 'WORK', 'SLEEP'] &&
+        data.showFloatingTabBar is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNote(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.body is string && data.body.size() <= 2000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidReminder(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.completed is bool &&
+        data.accentTag in ['blue', 'orange', 'green', 'red'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAppUsage(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.appId is string && data.appId.size() >= 1 && data.appId.size() <= 64 &&
+        data.launchCount is int && data.launchCount >= 0 &&
+        data.morningCount is int && data.morningCount >= 0 &&
+        data.afternoonCount is int && data.afternoonCount >= 0 &&
+        data.eveningCount is int && data.eveningCount >= 0 &&
+        data.nightCount is int && data.nightCount >= 0 &&
+        data.lastLaunchMs is int && data.lastLaunchMs >= 0 &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId}/profile/{docId} {
+      allow get: if isOwner(userId) && isValidId(docId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(docId) &&
+        incoming().keys().hasAll(['userId', 'wallpaperId', 'darkGlassMode', 'glassOpacity', 'blurRadiusDp', 'specularShine', 'iconRoundness', 'showBadges', 'showLabels', 'springPreset', 'springStiffness', 'springDamping', 'hapticsEnabled', 'hapticIntensity', 'activeFocus', 'showFloatingTabBar', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'wallpaperId', 'darkGlassMode', 'glassOpacity', 'blurRadiusDp', 'specularShine', 'iconRoundness', 'showBadges', 'showLabels', 'springPreset', 'springStiffness', 'springDamping', 'hapticsEnabled', 'hapticIntensity', 'activeFocus', 'showFloatingTabBar', 'createdAt', 'updatedAt']) &&
+        isValidProfile(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(docId) &&
+        isValidProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['wallpaperId', 'darkGlassMode', 'glassOpacity', 'blurRadiusDp', 'specularShine', 'iconRoundness', 'showBadges', 'showLabels', 'springPreset', 'springStiffness', 'springDamping', 'hapticsEnabled', 'hapticIntensity', 'activeFocus', 'showFloatingTabBar', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(docId);
+    }
+
+    match /users/{userId}/notes/{noteId} {
+      allow get: if isOwner(userId) && isValidId(noteId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(noteId) &&
+        incoming().keys().hasAll(['userId', 'title', 'body', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'title', 'body', 'createdAt', 'updatedAt']) &&
+        isValidNote(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(noteId) &&
+        isValidNote(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(noteId);
+    }
+
+    match /users/{userId}/reminders/{reminderId} {
+      allow get: if isOwner(userId) && isValidId(reminderId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(reminderId) &&
+        incoming().keys().hasAll(['userId', 'title', 'completed', 'accentTag', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'title', 'completed', 'accentTag', 'createdAt', 'updatedAt']) &&
+        isValidReminder(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(reminderId) &&
+        isValidReminder(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'completed', 'accentTag', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(reminderId);
+    }
+
+    match /users/{userId}/appUsage/{appKey} {
+      allow get: if isOwner(userId) && isValidId(appKey);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(appKey) &&
+        incoming().keys().hasAll(['userId', 'appId', 'launchCount', 'morningCount', 'afternoonCount', 'eveningCount', 'nightCount', 'lastLaunchMs', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'appId', 'launchCount', 'morningCount', 'afternoonCount', 'eveningCount', 'nightCount', 'lastLaunchMs', 'updatedAt']) &&
+        isValidAppUsage(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(appKey) &&
+        isValidAppUsage(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().appId == existing().appId &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['launchCount', 'morningCount', 'afternoonCount', 'eveningCount', 'nightCount', 'lastLaunchMs', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(appKey);
+    }
+  }
+}
