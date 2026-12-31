@@ -286,5 +286,34 @@ class SystemController(private val context: Context) {
         }
     }
 
+    fun openWifiPanel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                val panel = Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(panel)
+                return
+            } catch (_: Exception) {
+            }
+        }
+        openSystemSettings(Settings.ACTION_WIFI_SETTINGS)
+    }
+
+    fun openBluetoothSettings() {
+        openSystemSettings(Settings.ACTION_BLUETOOTH_SETTINGS)
+    }
+
+    fun openAirplaneSettings() {
+        openSystemSettings(Settings.ACTION_AIRPLANE_MODE_SETTINGS)
+    }
+
+    fun openCellularSettings() {
+        openSystemSettings(Settings.ACTION_DATA_ROAMING_SETTINGS)
+    }
+
+    fun openCastSettings() {
+        openSystemSettings(Settings.ACTION_CAST_SETTINGS)
+    }
+
     fun openSystemVersion() = Build.VERSION.RELEASE ?: "16"
 }

@@ -8,9 +8,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -175,6 +178,9 @@ fun ControlCenterOverlay(
         val scrollState = rememberScrollState()
         val ccDismissDrag = remember { Animatable(0f) }
         val scope = rememberCoroutineScope()
+        LaunchedEffect(visible) {
+            ccDismissDrag.snapTo(0f)
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -346,7 +352,18 @@ fun ControlCenterOverlay(
 
                 Spacer(modifier = Modifier.height(18.dp))
 
-                // Row 1: 4 circular connectivity toggles (exact Photo 3 match!)
+                // Row 1: 4 circular connectivity toggles (tap = instant spring toggle, long-press = Android OS panel!)
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                val openPanel = { action: String ->
+                    runCatching {
+                        val intent = if (action == "wifi" && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                            android.content.Intent(android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY)
+                        } else {
+                            android.content.Intent(action)
+                        }.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        ctx.startActivity(intent)
+                    }
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -355,10 +372,14 @@ fun ControlCenterOverlay(
                         icon = Icons.Rounded.AirplanemodeActive,
                         active = settings.airplaneMode,
                         activeIconColor = SystemOrange,
-                        contentDescription = "Airplane Mode",
+                        contentDescription = "Airplane Mode (hold for system settings)",
                         testTag = "cc_airplane_toggle",
                         specularShine = settings.specularShine,
                         springConfig = springConfig,
+                        onLongClick = {
+                            haptics.controlCenterDetent(view)
+                            openPanel(android.provider.Settings.ACTION_AIRPLANE_MODE_SETTINGS)
+                        },
                         onClick = {
                             if (!settings.airplaneMode) haptics.toggleOn(view) else haptics.toggleOff(view)
                             onToggleAirplane()
@@ -368,10 +389,14 @@ fun ControlCenterOverlay(
                         icon = Icons.Rounded.CellTower,
                         active = settings.cellularEnabled && !settings.airplaneMode,
                         activeIconColor = SystemGreen,
-                        contentDescription = "Cellular Data",
+                        contentDescription = "Cellular Data (hold for mobile settings)",
                         testTag = "cc_cellular_toggle",
                         specularShine = settings.specularShine,
                         springConfig = springConfig,
+                        onLongClick = {
+                            haptics.controlCenterDetent(view)
+                            openPanel(android.provider.Settings.ACTION_DATA_ROAMING_SETTINGS)
+                        },
                         onClick = {
                             if (!settings.cellularEnabled) haptics.toggleOn(view) else haptics.toggleOff(view)
                             onToggleCellular()
@@ -381,10 +406,14 @@ fun ControlCenterOverlay(
                         icon = Icons.Rounded.Wifi,
                         active = settings.wifiEnabled && !settings.airplaneMode,
                         activeIconColor = SystemBlue,
-                        contentDescription = "Wi-Fi",
+                        contentDescription = "Wi-Fi (hold for system Wi-Fi panel)",
                         testTag = "cc_wifi_toggle",
                         specularShine = settings.specularShine,
                         springConfig = springConfig,
+                        onLongClick = {
+                            haptics.controlCenterDetent(view)
+                            openPanel("wifi")
+                        },
                         onClick = {
                             if (!settings.wifiEnabled) haptics.toggleOn(view) else haptics.toggleOff(view)
                             onToggleWifi()
@@ -394,10 +423,14 @@ fun ControlCenterOverlay(
                         icon = Icons.Rounded.Bluetooth,
                         active = settings.bluetoothEnabled && !settings.airplaneMode,
                         activeIconColor = SystemBlue,
-                        contentDescription = "Bluetooth",
+                        contentDescription = "Bluetooth (hold for system Bluetooth settings)",
                         testTag = "cc_bluetooth_toggle",
                         specularShine = settings.specularShine,
                         springConfig = springConfig,
+                        onLongClick = {
+                            haptics.controlCenterDetent(view)
+                            openPanel(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)
+                        },
                         onClick = {
                             if (!settings.bluetoothEnabled) haptics.toggleOn(view) else haptics.toggleOff(view)
                             onToggleBluetooth()
@@ -437,7 +470,13 @@ fun ControlCenterOverlay(
                         testTag = "cc_scan_code",
                         onClick = {
                             haptics.springPop(view)
-                            onOpenApp(AppId.MAGNIFIER)
+                            val opened = runCatching {
+                                val camIntent = android.content.Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                ctx.startActivity(camIntent)
+                                true
+                            }.getOrDefault(false)
+                            if (!opened) onOpenApp(AppId.MAGNIFIER)
                         },
                         modifier = Modifier.weight(1f)
                     )
@@ -574,6 +613,7 @@ fun ControlCenterOverlay(
                         onClick = {
                             haptics.springPop(view)
                             onToggleMirroring()
+                            openPanel(android.provider.Settings.ACTION_CAST_SETTINGS)
                         },
                         modifier = Modifier.weight(1f)
                     )
@@ -809,7 +849,7 @@ fun ControlCenterOverlay(
                 Spacer(modifier = Modifier.height(24.dp))
             }
 
-            // Quick Power / Lock confirmation overlay
+            // Quick Power / Lock confirmation overlay wired to real MlsAccessibilityService lock!
             if (showPowerSheet) {
                 Box(
                     modifier = Modifier
@@ -838,7 +878,7 @@ fun ControlCenterOverlay(
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = "Lock Workspace",
+                            text = "Lock Screen",
                             fontFamily = DisplayFontFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 20.sp,
@@ -846,7 +886,7 @@ fun ControlCenterOverlay(
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "MLS Launcher keeps your device controls safe without overriding system power.",
+                            text = "Tap Lock Now to turn off the display safely (keeps fingerprint unlock working). Hold connectivity icons for system panels.",
                             fontFamily = BodyFontFamily,
                             fontSize = 13.sp,
                             color = Color.White.copy(alpha = 0.8f)
@@ -859,15 +899,20 @@ fun ControlCenterOverlay(
                                 .clip(CircleShape)
                                 .background(Color.White)
                                 .clickable {
-                                    haptics.springPop(view)
+                                    haptics.controlCenterDetent(view)
+                                    val locked = com.example.system.MlsAccessibilityService.lockScreen()
                                     showPowerSheet = false
-                                    onDismiss()
+                                    if (!locked) {
+                                        onOpenApp(AppId.SETTINGS)
+                                    } else {
+                                        onDismiss()
+                                    }
                                 }
                                 .testTag("cc_power_cancel"),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "Return to Home",
+                                text = "Lock Now",
                                 fontFamily = BodyFontFamily,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 15.sp,
@@ -931,6 +976,7 @@ private fun GlassCircleSmallButton(
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ConnectivityCircleToggle(
     icon: ImageVector,
@@ -940,6 +986,7 @@ private fun ConnectivityCircleToggle(
     testTag: String,
     specularShine: Float,
     springConfig: WaterSpringConfig,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -974,7 +1021,12 @@ private fun ConnectivityCircleToggle(
                     )
                 }
             )
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
             .testTag(testTag)
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center
@@ -1111,10 +1163,12 @@ private fun VerticalLiquidSlider(
         if (!wasDragging) localValue = value
     }
 
-    val animatedFill by animateFloatAsState(
+    val smoothFill by animateFloatAsState(
         targetValue = localValue.coerceIn(0f, 1f),
         label = "liquidSliderFill"
     )
+    // Track 1:1 with zero latency while dragging; smoothly settle on tap/release!
+    val displayedFill = if (wasDragging) localValue.coerceIn(0f, 1f) else smoothFill
     val scale by animateFloatAsState(
         targetValue = if (wasDragging) 1.045f else 1f,
         label = "liquidSliderScale"
@@ -1136,6 +1190,13 @@ private fun VerticalLiquidSlider(
                 shape = RoundedCornerShape(36.dp)
             )
             .pointerInput(Unit) {
+                detectTapGestures { offset ->
+                    val next = (1f - (offset.y / size.height.toFloat())).coerceIn(0f, 1f)
+                    localValue = next
+                    onValueChange(next)
+                }
+            }
+            .pointerInput(Unit) {
                 detectVerticalDragGestures(
                     onDragStart = { wasDragging = true },
                     onDragEnd = {
@@ -1146,7 +1207,8 @@ private fun VerticalLiquidSlider(
                         wasDragging = false
                         hitBoundary = false
                     },
-                    onVerticalDrag = { _, dragAmount ->
+                    onVerticalDrag = { change, dragAmount ->
+                        change.consume()
                         val delta = -dragAmount / size.height.toFloat()
                         val next = (localValue + delta).coerceIn(0f, 1f)
                         if ((next == 0f || next == 1f) && !hitBoundary) {
@@ -1167,13 +1229,13 @@ private fun VerticalLiquidSlider(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .fillMaxHeight(animatedFill)
+                .fillMaxHeight(displayedFill)
                 .background(Color.White.copy(alpha = 0.94f))
         )
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = if (animatedFill > 0.25f) iconTint else Color.White.copy(alpha = 0.9f),
+            tint = if (displayedFill > 0.25f) iconTint else Color.White.copy(alpha = 0.9f),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 18.dp)

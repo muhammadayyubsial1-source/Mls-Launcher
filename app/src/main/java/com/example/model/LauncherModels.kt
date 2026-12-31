@@ -115,6 +115,19 @@ enum class ControlTabDestination(val label: String) {
     CONTROLS("Controls")
 }
 
+enum class MovingWallpaperEffect(val label: String, val subtitle: String) {
+    AURORA("Aurora Flow", "Drifting flagship silk glow"),
+    LIQUID_ORBS("Liquid Orbs", "Floating glass spheres"),
+    STARLIGHT("Starlight", "Soft twinkling depth field"),
+    OFF("Static", "Zero motion · max battery")
+}
+
+enum class DoubleTapMode(val label: String, val subtitle: String) {
+    SCREEN_OFF("Sleep / Wake", "Double-tap locks screen or OLED wake curtain"),
+    CONTROL_CENTER("Control Center", "Double-tap pulls down controls"),
+    OFF("Off", "Disable Home double-tap")
+}
+
 enum class HomeWidgetType(val label: String, val subtitle: String) {
     WEATHER("Weather", "Forecast & H/L"),
     FIND_MY("Find My", "Location map pin"),
@@ -190,7 +203,10 @@ data class LauncherSettings(
     val privacyGyroEnabled: Boolean = false,
     val showCreatorSplash: Boolean = true,
     val topLeftWidget: HomeWidgetType = HomeWidgetType.WEATHER,
-    val topRightWidget: HomeWidgetType = HomeWidgetType.FIND_MY
+    val topRightWidget: HomeWidgetType = HomeWidgetType.FIND_MY,
+    val movingWallpaperEffect: MovingWallpaperEffect = MovingWallpaperEffect.AURORA,
+    val maxRefreshRateEnabled: Boolean = true,
+    val doubleTapMode: DoubleTapMode = DoubleTapMode.SCREEN_OFF
 )
 
 object AppCatalog {

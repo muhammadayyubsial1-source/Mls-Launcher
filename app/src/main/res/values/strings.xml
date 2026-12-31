@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">MLS Launcher</string>
+    <string name="accessibility_screen_off_desc">Used strictly to lock the screen when you double-tap an empty area on MLS Launcher Home. No screen content is ever read.</string>
 </resources>

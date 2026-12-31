@@ -9,9 +9,11 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.model.DoubleTapMode
 import com.example.model.FocusMode
 import com.example.model.HomeWidgetType
 import com.example.model.LauncherSettings
+import com.example.model.MovingWallpaperEffect
 import com.example.model.PerformanceMode
 import com.example.model.WallpaperPreset
 import kotlinx.coroutines.flow.Flow
@@ -60,6 +62,9 @@ class LauncherPreferences(private val context: Context) {
         val SHOW_CREATOR_SPLASH = booleanPreferencesKey("show_creator_splash")
         val TOP_LEFT_WIDGET = stringPreferencesKey("top_left_widget")
         val TOP_RIGHT_WIDGET = stringPreferencesKey("top_right_widget")
+        val MOVING_WALLPAPER_EFFECT = stringPreferencesKey("moving_wallpaper_effect")
+        val MAX_REFRESH_RATE = booleanPreferencesKey("max_refresh_rate")
+        val DOUBLE_TAP_MODE = stringPreferencesKey("double_tap_mode")
     }
 
     val settingsFlow: Flow<LauncherSettings> = context.launcherDataStore.data.map { prefs ->
@@ -96,7 +101,10 @@ class LauncherPreferences(private val context: Context) {
             privacyGyroEnabled = prefs[Keys.PRIVACY_GYRO] ?: false,
             showCreatorSplash = prefs[Keys.SHOW_CREATOR_SPLASH] ?: true,
             topLeftWidget = HomeWidgetType.entries.find { it.name == prefs[Keys.TOP_LEFT_WIDGET] } ?: HomeWidgetType.WEATHER,
-            topRightWidget = HomeWidgetType.entries.find { it.name == prefs[Keys.TOP_RIGHT_WIDGET] } ?: HomeWidgetType.FIND_MY
+            topRightWidget = HomeWidgetType.entries.find { it.name == prefs[Keys.TOP_RIGHT_WIDGET] } ?: HomeWidgetType.FIND_MY,
+            movingWallpaperEffect = MovingWallpaperEffect.entries.find { it.name == prefs[Keys.MOVING_WALLPAPER_EFFECT] } ?: MovingWallpaperEffect.AURORA,
+            maxRefreshRateEnabled = prefs[Keys.MAX_REFRESH_RATE] ?: true,
+            doubleTapMode = DoubleTapMode.entries.find { it.name == prefs[Keys.DOUBLE_TAP_MODE] } ?: DoubleTapMode.SCREEN_OFF
         )
     }
 
@@ -128,6 +136,9 @@ class LauncherPreferences(private val context: Context) {
             prefs[Keys.SHOW_CREATOR_SPLASH] = settings.showCreatorSplash
             prefs[Keys.TOP_LEFT_WIDGET] = settings.topLeftWidget.name
             prefs[Keys.TOP_RIGHT_WIDGET] = settings.topRightWidget.name
+            prefs[Keys.MOVING_WALLPAPER_EFFECT] = settings.movingWallpaperEffect.name
+            prefs[Keys.MAX_REFRESH_RATE] = settings.maxRefreshRateEnabled
+            prefs[Keys.DOUBLE_TAP_MODE] = settings.doubleTapMode.name
         }
     }
 }

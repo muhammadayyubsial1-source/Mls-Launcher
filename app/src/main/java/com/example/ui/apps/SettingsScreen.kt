@@ -1,5 +1,8 @@
 package com.example.ui.apps
 
+import android.hardware.display.DisplayManager
+import android.os.Build
+import android.view.Display
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
@@ -51,6 +54,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -63,9 +67,12 @@ import com.example.core.HapticEngine
 import com.example.core.HapticIntensity
 import com.example.core.SpringPreset
 import com.example.core.WaterSpringConfig
+import com.example.model.DoubleTapMode
 import com.example.model.LauncherSettings
+import com.example.model.MovingWallpaperEffect
 import com.example.model.PerformanceMode
 import com.example.model.WallpaperPreset
+import com.example.system.SystemCapabilityBridge
 import com.example.ui.components.CreatorNeonBadge
 import com.example.ui.components.FloatingGlassTabBar
 import com.example.ui.components.liquidGlassSurface
@@ -88,7 +95,18 @@ fun SettingsScreen(
     onClearUsageData: () -> Unit,
     onClose: () -> Unit
 ) {
+    val context = LocalContext.current
     val view = LocalView.current
+    val peakRefreshHz = remember(context) {
+        runCatching {
+            val dm = context.getSystemService(DisplayManager::class.java)
+            val disp = dm?.getDisplay(Display.DEFAULT_DISPLAY)
+            disp?.supportedModes?.maxOfOrNull { it.refreshRate }?.toInt() ?: 60
+        }.getOrDefault(60)
+    }
+    val accessibilityLockActive = remember(context) {
+        SystemCapabilityBridge.isScreenOffAccessibilityEnabled(context)
+    }
     var testBounceToggle by remember { mutableStateOf(false) }
     val bounceScale by animateFloatAsState(
         targetValue = if (testBounceToggle) 1.12f else 0.96f,
@@ -296,13 +314,93 @@ fun SettingsScreen(
                         fontSize = 11.5.sp,
                         color = SystemCyan
                     )
+                    ToggleRow("Max Refresh Rate ($peakRefreshHz Hz peak)", settings.maxRefreshRateEnabled) {
+                        haptics.tapTick(view)
+                        onUpdateSettings(settings.copy(maxRefreshRateEnabled = it))
+                    }
                     ToggleRow("One UI Safe In-Screen Gestures", settings.oneUiGesturesEnabled) {
                         haptics.tapTick(view)
                         onUpdateSettings(settings.copy(oneUiGesturesEnabled = it))
                     }
-                    ToggleRow("Double-Tap Home -> Control Center", settings.doubleTapActionEnabled) {
-                        haptics.tapTick(view)
-                        onUpdateSettings(settings.copy(doubleTapActionEnabled = it))
+                    Text(
+                        text = "Double-Tap Home Action",
+                        fontFamily = BodyFontFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.sp,
+                        color = Color.White.copy(alpha = 0.85f)
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        DoubleTapMode.entries.forEach { mode ->
+                            val active = settings.doubleTapMode == mode
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (active) SystemBlue else Color.White.copy(alpha = 0.10f))
+                                    .clickable {
+                                        haptics.springPop(view)
+                                        onUpdateSettings(
+                                            settings.copy(
+                                                doubleTapMode = mode,
+                                                doubleTapActionEnabled = mode != DoubleTapMode.OFF
+                                            )
+                                        )
+                                    }
+                                    .testTag("double_tap_mode_${mode.name.lowercase()}"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = mode.label.substringBefore(" "),
+                                    fontFamily = BodyFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.sp,
+                                    color = Color.White,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = if (settings.doubleTapMode == DoubleTapMode.SCREEN_OFF) {
+                            when {
+                                Build.VERSION.SDK_INT < Build.VERSION_CODES.P ->
+                                    "Android 7–8 detected: uses OLED Sleep / Wake Curtain (double-tap wakes instantly)."
+                                accessibilityLockActive ->
+                                    "System screen-off active — double-tap locks safely without breaking fingerprint unlock."
+                                else ->
+                                    "Uses OLED Sleep/Wake Curtain by default. Enable below for full hardware screen-off."
+                            }
+                        } else settings.doubleTapMode.subtitle,
+                        fontFamily = BodyFontFamily,
+                        fontSize = 11.5.sp,
+                        color = SystemCyan
+                    )
+                    if (settings.doubleTapMode == DoubleTapMode.SCREEN_OFF && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (accessibilityLockActive) SystemGreen.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.12f))
+                                .clickable {
+                                    haptics.springPop(view)
+                                    SystemCapabilityBridge.openAccessibilitySettings(context)
+                                }
+                                .testTag("open_accessibility_lock_btn"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (accessibilityLockActive) "System Screen-Off Active (Settings)" else "Enable System Screen-Off Access",
+                                fontFamily = BodyFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.5.sp,
+                                color = if (accessibilityLockActive) SystemGreen else Color.White
+                            )
+                        }
                     }
                     ToggleRow("Show Neon Intro on App Launch", settings.showCreatorSplash) {
                         haptics.tapTick(view)
@@ -417,6 +515,55 @@ fun SettingsScreen(
                             }
                         }
                     }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Moving Wallpaper Effect",
+                        fontFamily = BodyFontFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.sp,
+                        color = Color.White.copy(alpha = 0.85f)
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        MovingWallpaperEffect.entries.forEach { effect ->
+                            val active = settings.movingWallpaperEffect == effect
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (active) SystemCyan.copy(alpha = 0.34f) else Color.White.copy(alpha = 0.10f))
+                                    .border(
+                                        width = if (active) 1.4.dp else 0.dp,
+                                        color = if (active) SystemCyan else Color.Transparent,
+                                        shape = RoundedCornerShape(14.dp)
+                                    )
+                                    .clickable {
+                                        haptics.springPop(view)
+                                        onUpdateSettings(settings.copy(movingWallpaperEffect = effect))
+                                    }
+                                    .testTag("moving_wp_${effect.name.lowercase()}"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = effect.label.substringBefore(" "),
+                                    fontFamily = BodyFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 11.5.sp,
+                                    color = Color.White,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = settings.movingWallpaperEffect.subtitle,
+                        fontFamily = BodyFontFamily,
+                        fontSize = 11.5.sp,
+                        color = SystemCyan
+                    )
                 }
 
                 // Liquid Glass Appearance + live Refraction slider matching Photo 5 aesthetic!

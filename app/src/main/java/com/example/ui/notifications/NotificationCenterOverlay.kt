@@ -162,6 +162,9 @@ fun NotificationCenterOverlay(
         )
     ) {
         val shadeDragY = remember { Animatable(0f) }
+        LaunchedEffect(visible) {
+            shadeDragY.snapTo(0f)
+        }
         val activeNotifications = remember(notifications, dismissedKeys.size, showFilteredPromos) {
             notifications.filter { item ->
                 item.key !in dismissedKeys && (showFilteredPromos || !item.isPromoFiltered)
@@ -424,18 +427,25 @@ fun NotificationCenterOverlay(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     if (!isListenerConnected) {
-                        NotificationGlassCard(
-                            specularShine = settings.specularShine,
-                            accentColor = SystemBlue,
-                            icon = Icons.Rounded.NotificationsActive,
-                            title = "Enable Live Notifications",
-                            body = "Allow MLS Launcher Notification Access to mirror incoming alerts right here in liquid glass.",
-                            meta = "Tap to Open Settings",
-                            onClick = {
-                                haptics.springPop(view)
-                                SystemCapabilityBridge.openNotificationListenerSettings(context)
-                            }
-                        )
+                        LiquidSpringCascadeCard(
+                            key = "notif_access_card",
+                            index = 0,
+                            springConfig = springConfig
+                        ) {
+                            NotificationGlassCard(
+                                specularShine = settings.specularShine,
+                                accentColor = SystemBlue,
+                                icon = Icons.Rounded.NotificationsActive,
+                                title = "Enable Live Notifications",
+                                body = "Allow MLS Launcher Notification Access to mirror incoming alerts right here in liquid glass.",
+                                meta = "Tap to Open Settings",
+                                springConfig = springConfig,
+                                onClick = {
+                                    haptics.springPop(view)
+                                    SystemCapabilityBridge.openNotificationListenerSettings(context)
+                                }
+                            )
+                        }
                     }
 
                     if (settings.privacyHideNotifPreviews && activeNotifications.isNotEmpty()) {
@@ -458,34 +468,47 @@ fun NotificationCenterOverlay(
                         }
                     }
 
-                    // Live Android notifications (swipe left/right to dismiss!)
-                    activeNotifications.forEach { item ->
-                        SwipeableNotificationCard(
-                            item = item,
-                            hidePreview = settings.privacyHideNotifPreviews,
-                            specularShine = settings.specularShine,
-                            springConfig = springConfig,
-                            haptics = haptics,
-                            onDismiss = {
-                                if (item.key !in dismissedKeys) dismissedKeys.add(item.key)
-                            }
-                        )
+                    // Live Android notifications (swipe left/right to dismiss with liquid spring cascade!)
+                    activeNotifications.forEachIndexed { index, item ->
+                        LiquidSpringCascadeCard(
+                            key = item.key,
+                            index = index + if (isListenerConnected) 0 else 1,
+                            springConfig = springConfig
+                        ) {
+                            SwipeableNotificationCard(
+                                item = item,
+                                hidePreview = settings.privacyHideNotifPreviews,
+                                specularShine = settings.specularShine,
+                                springConfig = springConfig,
+                                haptics = haptics,
+                                onDismiss = {
+                                    if (item.key !in dismissedKeys) dismissedKeys.add(item.key)
+                                }
+                            )
+                        }
                     }
 
                     // Built-in Live Reminders Stack (always real & useful even offline/before permission)
-                    activeReminders.take(3).forEach { rem ->
-                        NotificationGlassCard(
-                            specularShine = settings.specularShine,
-                            accentColor = SystemGreen,
-                            icon = Icons.Rounded.TaskAlt,
-                            title = "Reminders · Due Today",
-                            body = rem.title,
-                            meta = "MLS Local",
-                            onClick = {
-                                haptics.springPop(view)
-                                onOpenApp(AppId.REMINDERS)
-                            }
-                        )
+                    activeReminders.take(3).forEachIndexed { rIndex, rem ->
+                        LiquidSpringCascadeCard(
+                            key = "rem_${rem.id}",
+                            index = activeNotifications.size + rIndex + if (isListenerConnected) 0 else 1,
+                            springConfig = springConfig
+                        ) {
+                            NotificationGlassCard(
+                                specularShine = settings.specularShine,
+                                accentColor = SystemGreen,
+                                icon = Icons.Rounded.TaskAlt,
+                                title = "Reminders · Due Today",
+                                body = rem.title,
+                                meta = "MLS Local",
+                                springConfig = springConfig,
+                                onClick = {
+                                    haptics.springPop(view)
+                                    onOpenApp(AppId.REMINDERS)
+                                }
+                            )
+                        }
                     }
 
                     if (activeNotifications.isEmpty() && activeReminders.isEmpty() && isListenerConnected) {
@@ -724,8 +747,38 @@ private fun SwipeableNotificationCard(
             title = "$appShort · ${item.title}",
             body = if (hidePreview) "Notification content hidden" else item.text.ifBlank { "New alert" },
             meta = timeLabel,
+            springConfig = springConfig,
             onClick = { haptics.tapTick(view) }
         )
+    }
+}
+
+@Composable
+private fun LiquidSpringCascadeCard(
+    key: String,
+    index: Int,
+    springConfig: WaterSpringConfig,
+    content: @Composable () -> Unit
+) {
+    val progress = remember(key) { Animatable(0f) }
+    LaunchedEffect(key) {
+        progress.snapTo(0f)
+        delay((index.coerceAtMost(8)) * 42L)
+        progress.animateTo(1f, springConfig.sheetFloatSpec())
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                val p = progress.value
+                translationY = (1f - p) * -42f
+                val scale = 0.90f + 0.10f * p
+                scaleX = scale
+                scaleY = scale
+                alpha = p.coerceIn(0f, 1f)
+            }
+    ) {
+        content()
     }
 }
 
@@ -737,11 +790,14 @@ private fun NotificationGlassCard(
     title: String,
     body: String,
     meta: String,
+    springConfig: WaterSpringConfig,
     onClick: () -> Unit
 ) {
+    val cardInteraction = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .waterSpringPress(cardInteraction, springConfig, 0.95f)
             .liquidGlassSurface(
                 shape = RoundedCornerShape(24.dp),
                 darkGlass = true,
@@ -750,7 +806,7 @@ private fun NotificationGlassCard(
                 tintColor = Color(0xFF1A2D42),
                 borderWidth = 0.9.dp
             )
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = cardInteraction, indication = null, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)

@@ -89,4 +89,19 @@ object SystemCapabilityBridge {
             true
         }.getOrDefault(false)
     }
+
+    fun openAccessibilitySettings(context: Context) {
+        val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(intent) }
+    }
+
+    fun isScreenOffAccessibilityEnabled(context: Context): Boolean {
+        if (MlsAccessibilityService.isEnabled.value) return true
+        val expected = ComponentName(context, MlsAccessibilityService::class.java).flattenToString()
+        val enabled = Settings.Secure.getString(
+            context.contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty()
+        return enabled.contains(expected, ignoreCase = true)
+    }
 }

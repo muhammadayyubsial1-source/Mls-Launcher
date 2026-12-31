@@ -1,6 +1,7 @@
 package com.example.ui.home
 
 import android.app.Activity
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -106,7 +108,9 @@ import com.example.ui.apps.SettingsScreen
 import com.example.ui.apps.SystemEngineScreen
 import com.example.ui.apps.TvRemoteScreen
 import com.example.ui.apps.WeatherDetailScreen
+import com.example.model.DoubleTapMode
 import com.example.model.PerformanceMode
+import com.example.system.MlsAccessibilityService
 import com.example.ui.components.ActivityRingsWidgetCard
 import com.example.ui.components.BatteryStatusWidgetCard
 import com.example.ui.components.CreatorSplashOverlay
@@ -114,6 +118,7 @@ import com.example.ui.components.DigitalClockWidgetCard
 import com.example.ui.components.FloatingGlassTabBar
 import com.example.ui.components.FocusNoteWidgetCard
 import com.example.ui.components.FolderMiniPreviewIcon
+import com.example.ui.components.LiveWallpaperOverlay
 import com.example.ui.components.LocationMapWidgetCard
 import com.example.ui.components.MorphShortcutWidgetCard
 import com.example.ui.components.SquircleAppIcon
@@ -192,11 +197,17 @@ fun MLSLauncherRoot(viewModel: LauncherViewModel) {
 
     // Live clock time
     var clockText by remember { mutableStateOf(SimpleDateFormat("h:mm", Locale.getDefault()).format(Date())) }
+    var sleepCurtainVisible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         while (true) {
             clockText = SimpleDateFormat("h:mm", Locale.getDefault()).format(Date())
             delay(15_000L)
         }
+    }
+
+    BackHandler(enabled = sleepCurtainVisible) {
+        viewModel.haptics.springPop(view)
+        sleepCurtainVisible = false
     }
 
     val shouldBlurBackdrop = overlay is ActiveOverlay.ControlCenter ||
@@ -256,6 +267,14 @@ fun MLSLauncherRoot(viewModel: LauncherViewModel) {
                 .then(if (useRealGpuBlur && backdropBlur > 0.5.dp) Modifier.blur(backdropBlur) else Modifier)
         )
 
+        // Flagship moving wallpaper effect (Aurora Flow, Liquid Orbs, Starlight)
+        LiveWallpaperOverlay(
+            effect = settings.movingWallpaperEffect,
+            performanceMode = settings.performanceMode,
+            gyroState = gyroState,
+            useGyro = settings.privacyGyroEnabled && settings.performanceMode != PerformanceMode.LITE
+        )
+
         // Ultra-fast GPU frosted depth scrim (60/120fps locked on all hardware)
         if (scrimAlpha > 0.01f) {
             Box(
@@ -285,13 +304,25 @@ fun MLSLauncherRoot(viewModel: LauncherViewModel) {
                 }
                 .windowInsetsPadding(WindowInsets.statusBars)
                 .navigationBarsPadding()
-                .pointerInput(settings.doubleTapActionEnabled) {
-                    if (settings.doubleTapActionEnabled) {
+                .pointerInput(settings.doubleTapMode, overlay) {
+                    if (settings.doubleTapMode != DoubleTapMode.OFF) {
                         detectTapGestures(
                             onDoubleTap = {
                                 if (overlay == ActiveOverlay.None) {
-                                    viewModel.haptics.controlCenterDetent(view)
-                                    viewModel.setOverlay(ActiveOverlay.ControlCenter)
+                                    when (settings.doubleTapMode) {
+                                        DoubleTapMode.SCREEN_OFF -> {
+                                            viewModel.haptics.controlCenterDetent(view)
+                                            val lockedByOs = MlsAccessibilityService.lockScreen()
+                                            if (!lockedByOs) {
+                                                sleepCurtainVisible = true
+                                            }
+                                        }
+                                        DoubleTapMode.CONTROL_CENTER -> {
+                                            viewModel.haptics.controlCenterDetent(view)
+                                            viewModel.setOverlay(ActiveOverlay.ControlCenter)
+                                        }
+                                        DoubleTapMode.OFF -> Unit
+                                    }
                                 }
                             }
                         )
@@ -788,6 +819,48 @@ fun MLSLauncherRoot(viewModel: LauncherViewModel) {
             }
         }
 
+        // In-app OLED Sleep / Wake Curtain (works on Android 7.0+ and any device without Accessibility lock!)
+        AnimatedVisibility(
+            visible = sleepCurtainVisible,
+            enter = fadeIn(animationSpec = tween(220)),
+            exit = fadeOut(animationSpec = tween(180))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onDoubleTap = {
+                                viewModel.haptics.springPop(view)
+                                sleepCurtainVisible = false
+                            }
+                        )
+                    }
+                    .testTag("oled_sleep_curtain"),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = clockText,
+                        fontFamily = DisplayFontFamily,
+                        fontWeight = FontWeight.Light,
+                        fontSize = 64.sp,
+                        color = Color.White.copy(alpha = 0.24f)
+                    )
+                    Text(
+                        text = "Double-tap to wake",
+                        fontFamily = BodyFontFamily,
+                        fontSize = 13.sp,
+                        color = Color.White.copy(alpha = 0.22f)
+                    )
+                }
+            }
+        }
+
         // Neon Creator Launch Splash (Muhammad Laraib + photo + All Rights Reserved)
         CreatorSplashOverlay(
             visible = splashVisible,
@@ -847,24 +920,29 @@ private fun LauncherStatusBar(
                 Text("+ Widget", fontFamily = BodyFontFamily, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = Color(0xFF101824))
             }
         } else {
-            Text(
-                text = clockText,
-                fontFamily = DisplayFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 15.sp,
-                color = Color.White,
+            Box(
                 modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .width(72.dp)
                     .clip(CircleShape)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = onClockTap
                     )
-                    .padding(horizontal = 6.dp, vertical = 4.dp)
-                    .width(50.dp)
+                    .padding(horizontal = 6.dp)
                     .testTag("status_notification_center_trigger")
-                    .semantics { contentDescription = "Open Notification Center" }
-            )
+                    .semantics { contentDescription = "Open Notification Center" },
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Text(
+                    text = clockText,
+                    fontFamily = DisplayFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp,
+                    color = Color.White
+                )
+            }
         }
 
         // Dynamic Island Glass Pill
@@ -963,9 +1041,14 @@ private fun LauncherStatusBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                 modifier = Modifier
+                    .heightIn(min = 48.dp)
                     .clip(CircleShape)
-                    .clickable(onClick = onControlCenterTap)
-                    .padding(horizontal = 4.dp, vertical = 6.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onControlCenterTap
+                    )
+                    .padding(horizontal = 10.dp)
                     .testTag("status_control_center_trigger")
                     .semantics { contentDescription = "Open Control Center" }
             ) {

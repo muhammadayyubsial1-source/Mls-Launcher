@@ -28,8 +28,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -204,10 +206,28 @@ fun ExpandedFolderOverlay(
                                         if (appId != null) {
                                             val app = AppCatalog.allApps[appId]
                                             val interaction = remember { MutableInteractionSource() }
+                                            val slotIndex = row * 3 + col
+                                            val popProgress = remember(currentFolder.id, pageIndex, appId) { Animatable(0f) }
+                                            LaunchedEffect(currentFolder.id, pageIndex, appId) {
+                                                popProgress.snapTo(0f)
+                                                delay(slotIndex * 26L)
+                                                popProgress.animateTo(
+                                                    targetValue = 1f,
+                                                    animationSpec = springConfig.sheetFloatSpec()
+                                                )
+                                            }
                                             Column(
                                                 horizontalAlignment = Alignment.CenterHorizontally,
                                                 modifier = Modifier
                                                     .width(82.dp)
+                                                    .graphicsLayer {
+                                                        val p = popProgress.value
+                                                        val scale = 0.62f + 0.38f * p
+                                                        scaleX = scale
+                                                        scaleY = scale
+                                                        translationY = (1f - p) * 28f
+                                                        alpha = p.coerceIn(0f, 1f)
+                                                    }
                                                     .waterSpringPress(interaction, springConfig, 0.89f)
                                                     .clickable(
                                                         interactionSource = interaction,
